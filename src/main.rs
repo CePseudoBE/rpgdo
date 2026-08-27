@@ -25,15 +25,11 @@ async fn main() {
 
     texture.set_filter(FilterMode::Nearest);
 
-    let world_width = map_data.width as f32 * TILE_SIZE;
-    let world_height = map_data.height as f32 * TILE_SIZE;
-
-    let zoom_x = 2.0 / world_width;
-    let zoom_y = 2.0 / world_height;
+    let zoom_x = 2.0 / (TILE_SIZE * 5.0);
+    let zoom_y = zoom_x * (screen_width() / screen_height());
 
     let mut camera = Camera2D {
         target: player.pos,
-        zoom: vec2(zoom_x, zoom_y * (screen_width() / screen_height())),
         ..Default::default()
     };
 
