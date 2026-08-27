@@ -4,8 +4,7 @@ use macroquad::prelude::*;
 use map_file::MapFile;
 
 struct Player {
-    pos: Vec2,
-    speed: f32,
+    pos: IVec2,
 }
 
 #[macroquad::main("MyGame")]
@@ -14,10 +13,7 @@ async fn main() {
 
     let map_data = read_and_parse_file("assets/maps/map.json").await;
 
-    let mut player = Player {
-        pos: vec2(TILE_SIZE / 2.0, TILE_SIZE / 2.0),
-        speed: 200.0,
-    };
+    let mut player = Player { pos: ivec2(1, 1) };
 
     let colors: [Color; 3] = [RED, BLUE, GREEN];
 
@@ -29,32 +25,26 @@ async fn main() {
     let zoom_y = zoom_x * (screen_width() / screen_height());
 
     let mut camera = Camera2D {
-        target: player.pos,
+        target: player.pos.as_vec2() * TILE_SIZE + TILE_SIZE / 2.0,
         ..Default::default()
     };
 
     loop {
         clear_background(BLACK);
 
-        let dt = get_frame_time();
-
-        if is_key_down(KeyCode::Left) {
-            player.pos.x -= player.speed * dt;
-        }
-        if is_key_down(KeyCode::Right) {
-            player.pos.x += player.speed * dt;
-        }
-
-        if is_key_down(KeyCode::Up) {
-            player.pos.y -= player.speed * dt;
-        }
-        if is_key_down(KeyCode::Down) {
-            player.pos.y += player.speed * dt;
+        if is_key_pressed(KeyCode::Left) {
+            player.pos.x -= 1;
+        } else if is_key_pressed(KeyCode::Right) {
+            player.pos.x += 1;
+        } else if is_key_pressed(KeyCode::Up) {
+            player.pos.y -= 1;
+        } else if is_key_pressed(KeyCode::Down) {
+            player.pos.y += 1;
         }
 
-        camera.target = player.pos;
+        camera.target = player.pos.as_vec2() * TILE_SIZE + TILE_SIZE / 2.0;
 
-        camera.zoom = vec2(zoom_x, zoom_y * (screen_width() / screen_height()));
+        camera.zoom = vec2(zoom_x, zoom_y);
 
         set_camera(&camera);
 
@@ -74,7 +64,12 @@ async fn main() {
             );
         }
 
-        draw_texture(&texture, player.pos.x, player.pos.y, WHITE);
+        draw_texture(
+            &texture,
+            player.pos.x as f32 * TILE_SIZE,
+            player.pos.y as f32 * TILE_SIZE,
+            WHITE,
+        );
 
         next_frame().await
     }
