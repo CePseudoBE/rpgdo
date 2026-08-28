@@ -4,5 +4,5 @@ use serde::Deserialize;
 pub struct MapFile {
     pub height: usize,
     pub width: usize,
-    pub map: Vec<u32>,
+    pub map: Vec<u8>,
 }

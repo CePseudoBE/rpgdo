@@ -5,6 +5,12 @@ use map_file::MapFile;
 
 struct Player {
     pos: IVec2,
+    movement_state: MovementState,
+}
+
+enum MovementState {
+    Still,
+    Moving { direction: IVec2, progress: f32 },
 }
 
 const TILE_SIZE: f32 = 16.0;
@@ -16,7 +22,10 @@ const COLORS: [Color; 3] = [RED, BLUE, GREEN];
 async fn main() {
     let map_data = read_and_parse_file("assets/maps/map.json").await;
 
-    let mut player = Player { pos: ivec2(1, 1) };
+    let mut player = Player {
+        pos: ivec2(1, 1),
+        movement_state: MovementState::Still,
+    };
 
     let texture: Texture2D = load_texture("assets/character.png").await.unwrap();
 
