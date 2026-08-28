@@ -34,16 +34,43 @@ async fn main() {
     loop {
         clear_background(BLACK);
 
-        let direction = input_direction();
+        let dt = get_frame_time();
 
-        if let Some(dir) = direction {
-            let is_blocked = is_tile_collide(player.pos + dir, &map_data);
-            if !is_blocked {
-                player.pos += dir;
+        let direction_input = input_direction();
+
+        match &mut player.movement_state {
+            MovementState::Still => {
+                if let Some(dir) = direction_input {
+                    let is_blocked = is_tile_collide(player.pos + dir, &map_data);
+                    if !is_blocked {
+                        player.movement_state = MovementState::Moving {
+                            direction: dir,
+                            progress: 0.0,
+                        }
+                    }
+                };
             }
+            MovementState::Moving {
+                direction,
+                progress,
+            } => {
+                *progress += dt / 0.2;
+                if *progress >= 1.0 {
+                    player.pos += *direction;
+                    player.movement_state = MovementState::Still;
+                }
+            }
+        }
+
+        let display_pos = match player.movement_state {
+            MovementState::Moving {
+                direction,
+                progress,
+            } => player.pos.as_vec2() + direction.as_vec2() * progress,
+            MovementState::Still => player.pos.as_vec2(),
         };
 
-        let camera = build_camera(&player);
+        let camera = build_camera(display_pos);
 
         set_camera(&camera);
 
@@ -51,8 +78,8 @@ async fn main() {
 
         draw_texture(
             &texture,
-            player.pos.x as f32 * TILE_SIZE,
-            player.pos.y as f32 * TILE_SIZE,
+            display_pos.x * TILE_SIZE,
+            display_pos.y * TILE_SIZE,
             WHITE,
         );
 
@@ -88,25 +115,25 @@ fn draw_map(map: &MapFile) {
 }
 
 fn input_direction() -> Option<IVec2> {
-    if is_key_pressed(KeyCode::Left) {
+    if is_key_down(KeyCode::Left) {
         Some(ivec2(-1, 0))
-    } else if is_key_pressed(KeyCode::Right) {
+    } else if is_key_down(KeyCode::Right) {
         Some(ivec2(1, 0))
-    } else if is_key_pressed(KeyCode::Up) {
+    } else if is_key_down(KeyCode::Up) {
         Some(ivec2(0, -1))
-    } else if is_key_pressed(KeyCode::Down) {
+    } else if is_key_down(KeyCode::Down) {
         Some(ivec2(0, 1))
     } else {
         None
     }
 }
 
-fn build_camera(player: &Player) -> Camera2D {
+fn build_camera(pos: Vec2) -> Camera2D {
     let zoom_x = 2.0 / (TILE_SIZE * VIEWPORT_WIDTH_TILES);
     let zoom_y = zoom_x * (screen_width() / screen_height());
 
     Camera2D {
-        target: player.pos.as_vec2() * TILE_SIZE + TILE_SIZE / 2.0,
+        target: pos * TILE_SIZE + TILE_SIZE / 2.0,
         zoom: vec2(zoom_x, zoom_y),
         ..Default::default()
     }
