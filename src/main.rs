@@ -51,7 +51,9 @@ async fn main() {
             MovementState::Still => {
                 if let Some(dir) = direction_input {
                     let is_blocked = is_tile_collide(player.pos + dir, &map_data);
-                    if !is_blocked {
+                    let is_entity_blocked =
+                        is_entities_collide(player.pos + dir, &map_data.entities);
+                    if !is_blocked && !is_entity_blocked {
                         player.movement_state = MovementState::Moving {
                             direction: dir,
                             progress: 0.0,
@@ -163,6 +165,17 @@ fn is_tile_collide(pos: IVec2, map: &MapFile) -> bool {
         Some(value) => *value == 1,
         None => true,
     }
+}
+
+fn is_entities_collide(pos: IVec2, entities: &[Entity]) -> bool {
+    for entity in entities {
+        let entity_pos = ivec2(entity.x, entity.y);
+        if pos == entity_pos {
+            return true;
+        }
+    }
+
+    false
 }
 
 fn draw_entities(entities: &[Entity], texture: &Texture2D) {
