@@ -1,7 +1,9 @@
 mod map_file;
+mod script_engine;
 
 use macroquad::prelude::*;
 use map_file::MapFile;
+use script_engine::ScriptEngine;
 
 struct Player {
     pos: IVec2,
@@ -22,6 +24,8 @@ const COLORS: [Color; 3] = [RED, BLUE, GREEN];
 async fn main() {
     let map_data = read_and_parse_file("assets/maps/map.json").await;
 
+    let script_engine = ScriptEngine::new("scripts/".to_string()).expect("script engine");
+
     let mut player = Player {
         pos: ivec2(1, 1),
         movement_state: MovementState::Still,
@@ -30,6 +34,11 @@ async fn main() {
     let texture: Texture2D = load_texture("assets/character.png").await.unwrap();
 
     texture.set_filter(FilterMode::Nearest);
+
+    script_engine
+        .run_script("test.lua")
+        .await
+        .expect("Erreur lua in main");
 
     loop {
         clear_background(BLACK);
