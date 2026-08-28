@@ -27,10 +27,12 @@ async fn main() {
 
         let direction = input_direction();
 
-        match direction {
-            Some(dir) => player.pos += dir,
-            None => {}
-        }
+        if let Some(dir) = direction {
+            let is_blocked = is_tile_collide(player.pos + dir, &map_data);
+            if !is_blocked {
+                player.pos += dir;
+            }
+        };
 
         let camera = build_camera(&player);
 
@@ -98,5 +100,20 @@ fn build_camera(player: &Player) -> Camera2D {
         target: player.pos.as_vec2() * TILE_SIZE + TILE_SIZE / 2.0,
         zoom: vec2(zoom_x, zoom_y),
         ..Default::default()
+    }
+}
+
+fn is_tile_collide(pos: IVec2, map: &MapFile) -> bool {
+    if pos.x < 0 || pos.x >= map.width as i32 {
+        return true;
+    }
+    if pos.y < 0 || pos.y >= map.height as i32 {
+        return true;
+    }
+    let index = pos.y as usize * map.width + pos.x as usize;
+
+    match map.map.get(index) {
+        Some(value) => *value == 1,
+        None => true,
     }
 }
