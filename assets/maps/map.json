@@ -82,5 +82,12 @@
     1,
     1,
     1
+  ],
+  "entities": [
+    {
+      "x": 3,
+      "y": 2,
+      "script": "garde.lua"
+    }
   ]
 }

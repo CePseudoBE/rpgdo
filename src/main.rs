@@ -2,7 +2,7 @@ mod map_file;
 mod script_engine;
 
 use macroquad::prelude::*;
-use map_file::MapFile;
+use map_file::{Entity, MapFile};
 use script_engine::ScriptEngine;
 
 struct Player {
@@ -85,6 +85,8 @@ async fn main() {
 
         draw_map(&map_data);
 
+        draw_entities(&map_data.entities, &texture);
+
         draw_texture(
             &texture,
             display_pos.x * TILE_SIZE,
@@ -160,5 +162,16 @@ fn is_tile_collide(pos: IVec2, map: &MapFile) -> bool {
     match map.map.get(index) {
         Some(value) => *value == 1,
         None => true,
+    }
+}
+
+fn draw_entities(entities: &[Entity], texture: &Texture2D) {
+    for entity in entities {
+        draw_texture(
+            texture,
+            entity.x as f32 * TILE_SIZE,
+            entity.y as f32 * TILE_SIZE,
+            WHITE,
+        );
     }
 }
