@@ -4,7 +4,7 @@ use serde::Deserialize;
 pub struct Entity {
     pub(crate) x: i32,
     pub(crate) y: i32,
-    script: String,
+    pub(crate) script: String,
 }
 
 #[derive(Debug, Deserialize)]

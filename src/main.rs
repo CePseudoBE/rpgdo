@@ -8,6 +8,26 @@ use script_engine::ScriptEngine;
 struct Player {
     pos: IVec2,
     movement_state: MovementState,
+    facing: Direction,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Direction {
+    Left,
+    Right,
+    Up,
+    Down,
+}
+
+impl Direction {
+    fn to_ivec2(self) -> IVec2 {
+        match self {
+            Direction::Left => ivec2(-1, 0),
+            Direction::Right => ivec2(1, 0),
+            Direction::Down => ivec2(0, 1),
+            Direction::Up => ivec2(0, -1),
+        }
+    }
 }
 
 enum MovementState {
@@ -29,6 +49,7 @@ async fn main() {
     let mut player = Player {
         pos: ivec2(1, 1),
         movement_state: MovementState::Still,
+        facing: Direction::Down,
     };
 
     let texture: Texture2D = load_texture("assets/character.png").await.unwrap();
@@ -47,15 +68,28 @@ async fn main() {
 
         let direction_input = input_direction();
 
+        if input_interaction() {
+            if let Some(entity) =
+                find_entity_at(player.pos + player.facing.to_ivec2(), &map_data.entities)
+            {
+                script_engine
+                    .run_script(&entity.script)
+                    .await
+                    .expect("Erreur lua in script");
+            }
+        }
+
         match &mut player.movement_state {
             MovementState::Still => {
                 if let Some(dir) = direction_input {
-                    let is_blocked = is_tile_collide(player.pos + dir, &map_data);
+                    player.facing = dir;
+                    let conv_dir = dir.to_ivec2();
+                    let is_blocked = is_tile_collide(player.pos + conv_dir, &map_data);
                     let is_entity_blocked =
-                        is_entities_collide(player.pos + dir, &map_data.entities);
-                    if !is_blocked && !is_entity_blocked {
+                        find_entity_at(player.pos + conv_dir, &map_data.entities);
+                    if !is_blocked && is_entity_blocked.is_none() {
                         player.movement_state = MovementState::Moving {
-                            direction: dir,
+                            direction: conv_dir,
                             progress: 0.0,
                         }
                     }
@@ -127,15 +161,19 @@ fn draw_map(map: &MapFile) {
     }
 }
 
-fn input_direction() -> Option<IVec2> {
+fn input_interaction() -> bool {
+    is_key_pressed(KeyCode::Space)
+}
+
+fn input_direction() -> Option<Direction> {
     if is_key_down(KeyCode::Left) {
-        Some(ivec2(-1, 0))
+        Some(Direction::Left)
     } else if is_key_down(KeyCode::Right) {
-        Some(ivec2(1, 0))
+        Some(Direction::Right)
     } else if is_key_down(KeyCode::Up) {
-        Some(ivec2(0, -1))
+        Some(Direction::Up)
     } else if is_key_down(KeyCode::Down) {
-        Some(ivec2(0, 1))
+        Some(Direction::Down)
     } else {
         None
     }
@@ -167,15 +205,10 @@ fn is_tile_collide(pos: IVec2, map: &MapFile) -> bool {
     }
 }
 
-fn is_entities_collide(pos: IVec2, entities: &[Entity]) -> bool {
-    for entity in entities {
-        let entity_pos = ivec2(entity.x, entity.y);
-        if pos == entity_pos {
-            return true;
-        }
-    }
-
-    false
+fn find_entity_at(pos: IVec2, entities: &[Entity]) -> Option<&Entity> {
+    entities
+        .iter()
+        .find(|entity| entity.x == pos.x && entity.y == pos.y)
 }
 
 fn draw_entities(entities: &[Entity], texture: &Texture2D) {
