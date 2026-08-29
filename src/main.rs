@@ -1,39 +1,13 @@
+mod game_state;
 mod map_file;
+mod player;
 mod script_engine;
 
+use game_state::GameState;
 use macroquad::prelude::*;
 use map_file::{Entity, MapFile};
+use player::{Direction, MovementState, Player};
 use script_engine::ScriptEngine;
-
-struct Player {
-    pos: IVec2,
-    movement_state: MovementState,
-    facing: Direction,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Direction {
-    Left,
-    Right,
-    Up,
-    Down,
-}
-
-impl Direction {
-    fn to_ivec2(self) -> IVec2 {
-        match self {
-            Direction::Left => ivec2(-1, 0),
-            Direction::Right => ivec2(1, 0),
-            Direction::Down => ivec2(0, 1),
-            Direction::Up => ivec2(0, -1),
-        }
-    }
-}
-
-enum MovementState {
-    Still,
-    Moving { direction: IVec2, progress: f32 },
-}
 
 const TILE_SIZE: f32 = 16.0;
 const VIEWPORT_WIDTH_TILES: f32 = 5.0;
@@ -46,20 +20,13 @@ async fn main() {
 
     let script_engine = ScriptEngine::new("scripts/".to_string()).expect("script engine");
 
-    let mut player = Player {
-        pos: ivec2(1, 1),
-        movement_state: MovementState::Still,
-        facing: Direction::Down,
-    };
+    let mut player = Player::new(ivec2(1, 1));
 
     let texture: Texture2D = load_texture("assets/character.png").await.unwrap();
 
     texture.set_filter(FilterMode::Nearest);
 
-    script_engine
-        .run_script("test.lua")
-        .await
-        .expect("Erreur lua in main");
+    let mut game_state = GameState::Exploration;
 
     loop {
         clear_background(BLACK);
@@ -68,41 +35,53 @@ async fn main() {
 
         let direction_input = input_direction();
 
-        if input_interaction() {
-            if let Some(entity) =
-                find_entity_at(player.pos + player.facing.to_ivec2(), &map_data.entities)
-            {
-                script_engine
-                    .run_script(&entity.script)
-                    .await
-                    .expect("Erreur lua in script");
-            }
-        }
+        match &mut game_state {
+            GameState::Exploration => {
+                if input_interaction() {
+                    if let Some(entity) =
+                        find_entity_at(player.pos + player.facing.to_ivec2(), &map_data.entities)
+                    {
+                        game_state = GameState::InDialog {
+                            dialog: "This is a dialog test".to_string(),
+                        };
+                        script_engine
+                            .run_script(&entity.script)
+                            .await
+                            .expect("Erreur lua in script");
+                    }
+                }
 
-        match &mut player.movement_state {
-            MovementState::Still => {
-                if let Some(dir) = direction_input {
-                    player.facing = dir;
-                    let conv_dir = dir.to_ivec2();
-                    let is_blocked = is_tile_collide(player.pos + conv_dir, &map_data);
-                    let is_entity_blocked =
-                        find_entity_at(player.pos + conv_dir, &map_data.entities);
-                    if !is_blocked && is_entity_blocked.is_none() {
-                        player.movement_state = MovementState::Moving {
-                            direction: conv_dir,
-                            progress: 0.0,
+                match &mut player.movement_state {
+                    MovementState::Still => {
+                        if let Some(dir) = direction_input {
+                            player.facing = dir;
+                            let conv_dir = dir.to_ivec2();
+                            let is_blocked = is_tile_collide(player.pos + conv_dir, &map_data);
+                            let is_entity_blocked =
+                                find_entity_at(player.pos + conv_dir, &map_data.entities);
+                            if !is_blocked && is_entity_blocked.is_none() {
+                                player.movement_state = MovementState::Moving {
+                                    direction: conv_dir,
+                                    progress: 0.0,
+                                }
+                            }
+                        };
+                    }
+                    MovementState::Moving {
+                        direction,
+                        progress,
+                    } => {
+                        *progress += dt / 0.2;
+                        if *progress >= 1.0 {
+                            player.pos += *direction;
+                            player.movement_state = MovementState::Still;
                         }
                     }
-                };
+                }
             }
-            MovementState::Moving {
-                direction,
-                progress,
-            } => {
-                *progress += dt / 0.2;
-                if *progress >= 1.0 {
-                    player.pos += *direction;
-                    player.movement_state = MovementState::Still;
+            GameState::InDialog { dialog: _ } => {
+                if input_interaction() {
+                    game_state = GameState::Exploration;
                 }
             }
         }
@@ -129,6 +108,12 @@ async fn main() {
             display_pos.y * TILE_SIZE,
             WHITE,
         );
+
+        set_default_camera();
+
+        if let GameState::InDialog { dialog } = &game_state {
+            draw_text(dialog, 0.0, screen_height() - 40.0, 40.0, WHITE);
+        }
 
         next_frame().await
     }
@@ -220,4 +205,8 @@ fn draw_entities(entities: &[Entity], texture: &Texture2D) {
             WHITE,
         );
     }
+}
+
+fn draw_dialogs(dialog: &str) {
+    draw_text(dialog, 50.0, 100.0, 30.0, WHITE);
 }
