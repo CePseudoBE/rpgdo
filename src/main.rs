@@ -22,6 +22,7 @@ async fn main() {
     let map_data = read_and_parse_file("assets/maps/map.json").await;
 
     let script_engine = ScriptEngine::new("scripts/".to_string()).expect("script engine");
+    script_engine.run_script("lib.lua").await.expect("lib Lua");
 
     let mut player = Player::new(ivec2(1, 1));
 

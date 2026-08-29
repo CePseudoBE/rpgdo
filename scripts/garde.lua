@@ -1,2 +1,2 @@
-coroutine.yield("test")
-coroutine.yield("encore");
+say("test")
+say("encore");
