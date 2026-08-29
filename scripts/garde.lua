@@ -1,1 +1,2 @@
-print("trouvé");
+coroutine.yield("test")
+coroutine.yield("encore");

@@ -6,11 +6,14 @@ mod script_engine;
 use game_state::GameState;
 use macroquad::prelude::*;
 use map_file::{Entity, MapFile};
+use mlua::Thread;
 use player::{Direction, MovementState, Player};
 use script_engine::ScriptEngine;
 
 const TILE_SIZE: f32 = 16.0;
 const VIEWPORT_WIDTH_TILES: f32 = 5.0;
+
+const MOVE_DURATION: f32 = 0.2;
 
 const COLORS: [Color; 3] = [RED, BLUE, GREEN];
 
@@ -28,6 +31,8 @@ async fn main() {
 
     let mut game_state = GameState::Exploration;
 
+    let mut current_thread: Option<Thread> = None;
+
     loop {
         clear_background(BLACK);
 
@@ -35,19 +40,27 @@ async fn main() {
 
         let direction_input = input_direction();
 
-        match &mut game_state {
+        match &game_state {
             GameState::Exploration => {
                 if input_interaction() {
                     if let Some(entity) =
                         find_entity_at(player.pos + player.facing.to_ivec2(), &map_data.entities)
                     {
-                        game_state = GameState::InDialog {
-                            dialog: "This is a dialog test".to_string(),
-                        };
-                        script_engine
-                            .run_script(&entity.script)
-                            .await
-                            .expect("Erreur lua in script");
+                        current_thread = Some(
+                            script_engine
+                                .start_script(&entity.script)
+                                .await
+                                .expect("Erreur lua in script"),
+                        );
+
+                        if let Some(thread) = &current_thread {
+                            if let Some(dialog) = resume_dialog(thread) {
+                                game_state = GameState::InDialog { dialog }
+                            } else {
+                                game_state = GameState::Exploration;
+                                current_thread = None;
+                            }
+                        }
                     }
                 }
 
@@ -56,22 +69,22 @@ async fn main() {
                         if let Some(dir) = direction_input {
                             player.facing = dir;
                             let conv_dir = dir.to_ivec2();
-                            let is_blocked = is_tile_collide(player.pos + conv_dir, &map_data);
-                            let is_entity_blocked =
-                                find_entity_at(player.pos + conv_dir, &map_data.entities);
-                            if !is_blocked && is_entity_blocked.is_none() {
+                            if !is_tile_collide(player.pos + conv_dir, &map_data)
+                                && find_entity_at(player.pos + conv_dir, &map_data.entities)
+                                    .is_none()
+                            {
                                 player.movement_state = MovementState::Moving {
                                     direction: conv_dir,
                                     progress: 0.0,
                                 }
                             }
-                        };
+                        }
                     }
                     MovementState::Moving {
                         direction,
                         progress,
                     } => {
-                        *progress += dt / 0.2;
+                        *progress += dt / MOVE_DURATION;
                         if *progress >= 1.0 {
                             player.pos += *direction;
                             player.movement_state = MovementState::Still;
@@ -81,7 +94,14 @@ async fn main() {
             }
             GameState::InDialog { dialog: _ } => {
                 if input_interaction() {
-                    game_state = GameState::Exploration;
+                    if let Some(thread) = &current_thread {
+                        if let Some(dialog) = resume_dialog(thread) {
+                            game_state = GameState::InDialog { dialog }
+                        } else {
+                            game_state = GameState::Exploration;
+                            current_thread = None;
+                        }
+                    }
                 }
             }
         }
@@ -207,6 +227,8 @@ fn draw_entities(entities: &[Entity], texture: &Texture2D) {
     }
 }
 
-fn draw_dialogs(dialog: &str) {
-    draw_text(dialog, 50.0, 100.0, 30.0, WHITE);
+fn resume_dialog(thread: &Thread) -> Option<String> {
+    thread
+        .resume::<Option<String>>(())
+        .expect("Panic at resuming thread")
 }
