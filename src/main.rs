@@ -53,14 +53,7 @@ async fn main() {
                                 .expect("Erreur lua in script"),
                         );
 
-                        if let Some(thread) = &current_thread {
-                            if let Some(dialog) = resume_dialog(thread) {
-                                game_state = GameState::InDialog { dialog }
-                            } else {
-                                game_state = GameState::Exploration;
-                                current_thread = None;
-                            }
-                        }
+                        advance_dialog(&mut game_state, &mut current_thread);
                     }
                 }
 
@@ -94,14 +87,7 @@ async fn main() {
             }
             GameState::InDialog { dialog: _ } => {
                 if input_interaction() {
-                    if let Some(thread) = &current_thread {
-                        if let Some(dialog) = resume_dialog(thread) {
-                            game_state = GameState::InDialog { dialog }
-                        } else {
-                            game_state = GameState::Exploration;
-                            current_thread = None;
-                        }
-                    }
+                    advance_dialog(&mut game_state, &mut current_thread);
                 }
             }
         }
@@ -224,6 +210,17 @@ fn draw_entities(entities: &[Entity], texture: &Texture2D) {
             entity.y as f32 * TILE_SIZE,
             WHITE,
         );
+    }
+}
+
+fn advance_dialog(game_state: &mut GameState, current_thread: &mut Option<Thread>) {
+    if let Some(thread) = current_thread.as_ref() {
+        if let Some(dialog) = resume_dialog(thread) {
+            *game_state = GameState::InDialog { dialog }
+        } else {
+            *game_state = GameState::Exploration;
+            *current_thread = None;
+        }
     }
 }
 
