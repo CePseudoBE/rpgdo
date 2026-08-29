@@ -25,6 +25,7 @@ impl Direction {
     }
 }
 
+#[derive(Debug)]
 pub enum MovementState {
     Still,
     Moving { direction: IVec2, progress: f32 },

@@ -3,6 +3,7 @@ mod map_file;
 mod player;
 mod script_engine;
 
+use egui_macroquad::egui;
 use game_state::GameState;
 use macroquad::prelude::*;
 use map_file::{Entity, MapFile};
@@ -13,7 +14,7 @@ use script_engine::ScriptEngine;
 const TILE_SIZE: f32 = 16.0;
 const VIEWPORT_WIDTH_TILES: f32 = 5.0;
 
-const MOVE_DURATION: f32 = 0.2;
+//const MOVE_DURATION: f32 = 0.2;
 
 const COLORS: [Color; 3] = [RED, BLUE, GREEN];
 
@@ -33,6 +34,8 @@ async fn main() {
     let mut game_state = GameState::Exploration;
 
     let mut current_thread: Option<Thread> = None;
+
+    let mut move_duration = 0.2;
 
     loop {
         clear_background(BLACK);
@@ -78,7 +81,7 @@ async fn main() {
                         direction,
                         progress,
                     } => {
-                        *progress += dt / MOVE_DURATION;
+                        *progress += dt / move_duration;
                         if *progress >= 1.0 {
                             player.pos += *direction;
                             player.movement_state = MovementState::Still;
@@ -117,6 +120,22 @@ async fn main() {
         );
 
         set_default_camera();
+
+        egui_macroquad::ui(|egui_ctx| {
+            egui::Window::new("Debug").show(egui_ctx, |ui| {
+                ui.label(format!("FPS: {}", get_fps()));
+                ui.separator();
+                ui.label(format!("Position: {}, {}", player.pos.x, player.pos.y));
+                ui.label(format!("Facing: {:?}", player.facing));
+                ui.label(format!("Mouvement: {:?}", player.movement_state));
+                ui.separator();
+                ui.label(format!("État: {:?}", game_state));
+                ui.label(format!("Script actif: {}", current_thread.is_some()));
+                ui.add(egui::Slider::new(&mut move_duration, 0.05..=0.5).text("Durée du pas"));
+            });
+        });
+
+        egui_macroquad::draw();
 
         if let GameState::InDialog { dialog } = &game_state {
             draw_text(dialog, 0.0, screen_height() - 40.0, 40.0, WHITE);
